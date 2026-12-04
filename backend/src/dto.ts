@@ -9,7 +9,7 @@ export class LoginDto {
 
 export class CreateTaskDto {
   @IsString() @MaxLength(150) title!: string;
-  @IsString() @IsNotEmpty() detailHtml!: string;
+  @IsString({ message: 'El detalle es obligatorio: escribe una descripción o carga un adjunto.' }) @IsNotEmpty({ message: 'El detalle es obligatorio: escribe una descripción o carga un adjunto.' }) detailHtml!: string;
   @Type(() => Number) @IsInt() assignedToId!: number;
   @IsOptional() @IsString() projectNames?: string;
 }
