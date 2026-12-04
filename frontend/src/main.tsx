@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
+import { DETAIL_REQUIRED_MESSAGE, attachmentNote, detailText, isDetailEmpty } from './detail';
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Calendar, CheckSquare, ChevronLeft, ChevronRight, FileDown, LayoutGrid, List, LogOut, Menu, MessageCircle, Paperclip, Plus, RotateCw, Save, Share2, User, X } from 'lucide-react';
 import './styles.css';
 
@@ -293,18 +294,27 @@ function Editor({value,onChange,height=420,placeholder='Escribe el detalle de la
 }
 
 function TaskForm(){
-  const [users,setUsers]=useState<UserT[]>([]), [title,setTitle]=useState(''), [detail,setDetail]=useState(''), [assigned,setAssigned]=useState(''), [files,setFiles]=useState<FileList|null>(null), [projects,setProjects]=useState<string[]>([]), [err,setErr]=useState(''); const nav=useNavigate();
+  const [users,setUsers]=useState<UserT[]>([]), [title,setTitle]=useState(''), [detail,setDetail]=useState(''), [assigned,setAssigned]=useState(''), [files,setFiles]=useState<FileList|null>(null), [projects,setProjects]=useState<string[]>([]), [err,setErr]=useState(''), [detailErr,setDetailErr]=useState(''); const nav=useNavigate();
   const previews=useMemo(()=>Array.from(files||[]).map(file=>({file,url:imageTypes.has(file.type)?URL.createObjectURL(file):''})),[files]);
   useEffect(()=>()=>previews.forEach(item=>item.url&&URL.revokeObjectURL(item.url)),[previews]);
   useEffect(()=>{api('/users').then(setUsers)},[]);
-  async function submit(e:React.FormEvent){e.preventDefault(); setErr(''); const oversized=attachmentSizeError(files); if(oversized){setErr(`${oversized} supera el límite de 20 MB.`);return} if(!projects.length){setErr('Debes seleccionar al menos un proyecto.');return} const fd=new FormData(); fd.append('title',normalizeTaskTitle(title)); fd.append('detailHtml',detail); fd.append('assignedToId',assigned); fd.append('projectNames',JSON.stringify(projects)); Array.from(files||[]).forEach(f=>fd.append('attachments',f)); try{const t=await api('/tasks',{method:'POST',body:fd}); nav(`/tasks/${t.id}`)}catch(ex:any){setErr(ex.message)}}
+  function changeDetail(html:string){setDetail(html); if(!isDetailEmpty(html)) setDetailErr('')}
+  function changeFiles(list:FileList|null){
+    // Si el detalle está vacío (o solo tiene la nota automática anterior), la nota sigue a los adjuntos elegidos.
+    const names=Array.from(list||[]).map(file=>file.name); const previous=attachmentNote(Array.from(files||[]).map(file=>file.name));
+    setFiles(list);
+    if(isDetailEmpty(detail)||(previous&&detailText(detail)===detailText(previous))){const note=attachmentNote(names); setDetail(note); if(note) setDetailErr('')}
+  }
+  async function submit(e:React.FormEvent){e.preventDefault(); setErr(''); setDetailErr(''); const oversized=attachmentSizeError(files); if(oversized){setErr(`${oversized} supera el límite de 20 MB.`);return} let detailHtml=detail; if(isDetailEmpty(detailHtml)){ if(!files?.length){setDetailErr(DETAIL_REQUIRED_MESSAGE); document.getElementById('task-detail')?.scrollIntoView({behavior:'smooth',block:'center'}); return} detailHtml=attachmentNote(Array.from(files).map(file=>file.name)); setDetail(detailHtml)} if(!projects.length){setErr('Debes seleccionar al menos un proyecto.');return} const fd=new FormData(); fd.append('title',normalizeTaskTitle(title)); fd.append('detailHtml',detailHtml); fd.append('assignedToId',assigned); fd.append('projectNames',JSON.stringify(projects)); Array.from(files||[]).forEach(f=>fd.append('attachments',f)); try{const t=await api('/tasks',{method:'POST',body:fd}); nav(`/tasks/${t.id}`)}catch(ex:any){setErr(ex.message)}}
   return <form className="panel form" onSubmit={submit}>
     <h2>Crear tarea</h2>
     <label>Título *<input maxLength={150} required value={title} onChange={e=>setTitle(e.target.value)}/></label>
-    <label>Detalle *</label><Editor value={detail} onChange={setDetail}/>
+    <label id="task-detail">Detalle *</label><Editor value={detail} onChange={changeDetail}/>
+    <small>Escribe una descripción o carga un adjunto: si subes archivos y no escribes nada, se agrega una nota que los menciona.</small>
+    {detailErr&&<div className="error" role="alert">{detailErr}</div>}
     <label>Proyectos *<ProjectPicker value={projects} onChange={setProjects}/></label>
     <div className="grid2"><label>Usuario asignado *<select required value={assigned} onChange={e=>setAssigned(e.target.value)}><option value="" disabled>Selecciona un usuario</option>{users.map(u=><option value={u.id} key={u.id}>{u.name}</option>)}</select></label><label>Estado inicial<input disabled value="TODO"/></label></div>
-    <label>Adjuntos<input type="file" accept={ATTACHMENT_ACCEPT} multiple onChange={e=>setFiles(e.target.files)}/><small>Hasta 20 MB por archivo. ZIP, RAR, PDF, DOC, DOCX, XLSX, CSV, MD, JSON, TXT e imágenes.</small></label>
+    <label>Adjuntos<input type="file" accept={ATTACHMENT_ACCEPT} multiple onChange={e=>changeFiles(e.target.files)}/><small>Hasta 20 MB por archivo. ZIP, RAR, PDF, DOC, DOCX, XLSX, CSV, MD, JSON, TXT e imágenes.</small></label>
     {previews.length>0&&<div className="preview-grid">{previews.map(({file,url})=><div className="preview" key={`${file.name}-${file.size}`}>{url?<img src={url} alt={file.name}/>:<Paperclip/>}<b>{file.name}</b><small>{Math.round(file.size/1024)} KB</small></div>)}</div>}
     {err&&<div className="error">{err}</div>}
     <div className="actions form-actions"><Link className="secondary" to="/">Cancelar</Link><button type="submit"><Save size={18}/> <span>Guardar tarea</span></button></div>
