@@ -312,7 +312,7 @@ function TaskForm(){
     <label id="task-detail">Detalle *</label><Editor value={detail} onChange={changeDetail}/>
     <small>Escribe una descripción o carga un adjunto: si subes archivos y no escribes nada, se agrega una nota que los menciona.</small>
     {detailErr&&<div className="error" role="alert">{detailErr}</div>}
-    <label>Proyectos *<ProjectPicker value={projects} onChange={setProjects}/></label>
+    <div className="field">Proyectos *<ProjectPicker value={projects} onChange={setProjects}/></div>
     <div className="grid2"><label>Usuario asignado *<select required value={assigned} onChange={e=>setAssigned(e.target.value)}><option value="" disabled>Selecciona un usuario</option>{users.map(u=><option value={u.id} key={u.id}>{u.name}</option>)}</select></label><label>Estado inicial<input disabled value="TODO"/></label></div>
     <label>Adjuntos<input type="file" accept={ATTACHMENT_ACCEPT} multiple onChange={e=>changeFiles(e.target.files)}/><small>Hasta 20 MB por archivo. ZIP, RAR, PDF, DOC, DOCX, XLSX, CSV, MD, JSON, TXT e imágenes.</small></label>
     {previews.length>0&&<div className="preview-grid">{previews.map(({file,url})=><div className="preview" key={`${file.name}-${file.size}`}>{url?<img src={url} alt={file.name}/>:<Paperclip/>}<b>{file.name}</b><small>{Math.round(file.size/1024)} KB</small></div>)}</div>}
